@@ -20,6 +20,7 @@ export const programs = [
 export const staff = [
   { id: 'ming', name: '齐明' },
   { id: 'lin', name: '宋林' },
+  { id: 'zhou', name: '周岑' },
 ];
 
 export const topics = [

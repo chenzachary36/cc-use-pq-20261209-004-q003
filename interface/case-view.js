@@ -51,12 +51,13 @@ function evidenceCards(record) {
 }
 
 async function showRecord(context) {
-  const record = await context.request(pathOf(context.id));
+  const record = await context.request(pathOf(context.id) + '?actor=' + encodeURIComponent(context.actor));
   if (!context.active()) return;
   const actorName = context.catalog.staff.find(item => item.id === record.owner).name;
   const isOwner = context.actor === record.owner;
   const isOpen = record.phase === 'open';
-  const canEdit = isOwner && isOpen;
+  const reviewActive = Boolean(record.review && record.review.phase !== 'closed');
+  const canEdit = isOwner && isOpen && !reviewActive;
   const output = el('div', {});
   const choices = { used: record.evidence.map(({ id, rev }) => ({ id, rev })) };
   const submit = controls('保存证据', async token => {
@@ -69,7 +70,9 @@ async function showRecord(context) {
   }, canEdit);
   if (!context.active()) return;
   const operations = [];
-  if (canEdit) {
+  if (reviewActive) {
+    operations.push(note('独立复核进行中，单人证据与处置动作已暂停'));
+  } else if (canEdit) {
     operations.push(actions(submit.action), output, actionForm(context, record, 'decide', '确认处置', '处置说明'));
   } else if (isOpen) {
     operations.push(actionForm(context, record, 'claim', '接手案卷', '交接说明'));
@@ -83,6 +86,10 @@ async function showRecord(context) {
     note(isOpen ? '待复核' : '已结案'), note(record.note),
     el('div', { class: 'work-grid' }, timeline, el('aside', {}, evidenceCards(record), operations)),
   );
+  if (record.priority === 'urgent' || record.review) {
+    const { mountPanel } = await import('./panel-view.js');
+    if (context.active()) await mountPanel(context, record);
+  }
 }
 
 export async function mount(context, view) {

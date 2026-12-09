@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "releases": {
+    "split": [
+      {
+        "file": "queue.js",
+        "entry": true,
+        "source": "queue.js",
+        "sha": "3ca8ff5988af7cab7bd555072b6993f77f9f4adcd8e044bf1504e10b78cabbe5",
+        "size": 4417
+      },
+      {
+        "file": "history-view-8624ffdd.js",
+        "entry": false,
+        "source": "history-view.js",
+        "sha": "c4cac540c5f5bb80a7ebe7e92d5752c0a5a40a2aa09d2d23f86c86e0e9778315",
+        "size": 3431
+      },
+      {
+        "file": "intake-view-84a416ac.js",
+        "entry": false,
+        "source": "intake-view.js",
+        "sha": "0459103fead32571a5a811a121c69b5885420109b87adb9d8718b0e5f3bc44e6",
+        "size": 2910
+      },
+      {
+        "file": "case-view-1246f408.js",
+        "entry": false,
+        "source": null,
+        "sha": "b75b2c1711b66f2874a15569107fe1a7d805300fd82bdd215efd0811ae25c860",
+        "size": 9919
+      },
+      {
+        "file": "controls-8c21c4b4.js",
+        "entry": false,
+        "source": null,
+        "sha": "93ffa38fb73791bd57fef3c51dc4aeb7a3342498662c1f377832ede876f4bcf4",
+        "size": 2387
+      },
+      {
+        "file": "panel-view-1f7a39c3.js",
+        "entry": false,
+        "source": "panel-view.js",
+        "sha": "17bed97d23e73ca0470af6b91b95dfba3cccfc11195d5f1529cbc5a03ab28f26",
+        "size": 9262
+      },
+      {
+        "file": "compare-view-6bfc9171.js",
+        "entry": false,
+        "source": "compare-view.js",
+        "sha": "d0388b5f68d375d9ee521706119debe9ad59a84601854c112356cd47e0005a71",
+        "size": 2791
+      }
+    ],
+    "full": [
+      {
+        "file": "queue.js",
+        "entry": true,
+        "source": "queue.js",
+        "sha": "d7c7eb65a476cc9d08b4c4ea156b783ba4e48ea537c77b9278c5fe4841fd65bb",
+        "size": 34468
+      }
+    ]
+  }
+}

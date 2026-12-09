@@ -25,7 +25,8 @@ export async function json(path, signal, payload) {
 function row(item) {
   const tr = document.createElement('tr');
   const cells = [null, item.program.title, item.topic.label, item.priority === 'urgent' ? '加急' : '常规',
-    item.phase === 'closed' ? '已结案' : '待复核', item.staleCount ? item.staleCount + ' 项待重核' : item.evidenceCount + ' 项'];
+    (item.phase === 'closed' ? '已结案' : '待复核') + (item.reviewStatus ? ' · ' + item.reviewStatus : ''),
+    item.staleCount ? item.staleCount + ' 项待重核' : item.evidenceCount + ' 项'];
   for (const value of cells) tr.insertCell().textContent = value;
   const button = document.createElement('button');
   button.type = 'button';

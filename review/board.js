@@ -1,6 +1,7 @@
 import { compareVersions, contextFor } from './receipt.js';
 import { acceptCaptions, currentCaption, listing, readVersions } from '../intake/captions.js';
 import { absent, batchOf, conflict, identify, invalid, outcomeOf, programOf, reviewerOf, revision, text, topicOf } from '../intake/contracts.js';
+import { adjudicateReview, annotateReview, basisHash, inviteReview, panelActions, panelReviewOf, submitReview } from './panel.js';
 
 const copy = value => structuredClone(value);
 
@@ -17,9 +18,17 @@ function staleMarkers(state, record) {
   });
 }
 
-function projection(state, record) {
-  return { ...record, stale: staleMarkers(state, record), programInfo: programOf(record.program) };
+function projection(state, record, actor = null) {
+  return { ...record, stale: staleMarkers(state, record), programInfo: programOf(record.program),
+    review: panelReviewOf(record, actor) };
 }
+
+const reviewPhaseLabels = {
+  collecting: '独立复核收集中',
+  recheck: '材料更正，退回重核',
+  adjudication: '结论相左，等待复决',
+  closed: '独立复核已结束',
+};
 
 function summary(state, record) {
   return {
@@ -28,6 +37,7 @@ function summary(state, record) {
     opened: record.events[0].at, changed: record.events.at(-1).at,
     evidenceCount: record.evidence.length, staleCount: staleMarkers(state, record).length,
     lastOutcome: record.decisions.at(-1)?.outcome ?? null,
+    reviewStatus: record.review ? reviewPhaseLabels[record.review.phase] : null,
   };
 }
 
@@ -66,6 +76,13 @@ function readInput(action, data) {
     case 'claim': return { base: revision(data.base), note: text(data.note, '交接说明', 400) };
     case 'decide': return { base: revision(data.base), outcome: outcomeOf(data.outcome).id, note: text(data.note, '处置说明', 400) };
     case 'reopen': return { base: revision(data.base), note: text(data.note, '复核说明', 400) };
+    case 'invite':
+      return { base: revision(data.base), partner: reviewerOf(data.partner).id, note: text(data.note, '复核说明', 400) };
+    case 'panel-annotate': return { base: revision(data.base), choice: data.choice };
+    case 'panel-submit':
+      return { base: revision(data.base), outcome: outcomeOf(data.outcome).id, note: text(data.note, '复核意见', 400) };
+    case 'adjudicate':
+      return { base: revision(data.base), outcome: outcomeOf(data.outcome).id, note: text(data.note, '复决说明', 400) };
     default: throw invalid('action', '没有该办理方式');
   }
 }
@@ -88,8 +105,8 @@ export class Board {
     });
   }
 
-  read(id) {
-    return this.archive.query(state => projection(state, recordOf(state, id)));
+  read(id, actor = null) {
+    return this.archive.query(state => projection(state, recordOf(state, id), actor));
   }
 
   captions(program, filter) {
@@ -135,6 +152,50 @@ export class Board {
         throw conflict('stale-case', '案卷已更新，请重新读取', { expected: fields.base, actual: record.rev });
       }
       relevantPhase(record, action === 'reopen' ? 'closed' : 'open');
+      if (panelActions.includes(action)) {
+        const at = this.clock().toISOString();
+        switch (action) {
+          case 'invite':
+            inviteReview(state, record, actor, fields.partner, fields.note);
+            event(record, 'invite', actor, at, { partner: fields.partner, note: fields.note });
+            break;
+          case 'panel-annotate':
+            annotateReview(state, record, actor, fields.choice);
+            event(record, 'panel-annotate', actor, at, {
+              ids: record.review.slots.find(slot => slot.reviewer === actor).evidence.map(item => ({ id: item.id, rev: item.rev })),
+            });
+            break;
+          case 'panel-submit': {
+            const result = submitReview(state, record, actor, fields.outcome, fields.note, at);
+            event(record, 'panel-submit', actor, at, { slot: result.type });
+            if (result.type === 'recheck') event(record, 'supersede', actor, at);
+            if (result.type === 'agreement' || result.type === 'adjudicated') {
+              record.phase = 'closed';
+              record.decisions.push({
+                caseRev: record.rev, ...result.decision,
+                basisHash: basisHash(result.decision.evidence.map(item => ({ id: item.id, rev: item.rev }))),
+                review: result.review,
+              });
+            }
+            break;
+          }
+          case 'adjudicate': {
+            const result = adjudicateReview(state, record, actor, fields.outcome, fields.note, at);
+            event(record, 'adjudicate', actor, at, { closed: true });
+            record.phase = 'closed';
+            record.decisions.push({
+              caseRev: record.rev, ...result.decision,
+              basisHash: basisHash(result.decision.evidence.map(item => ({ id: item.id, rev: item.rev }))),
+              review: result.review,
+            });
+            break;
+          }
+        }
+        return { record: projection(state, record, actor) };
+      }
+      if (record.review && ['collecting', 'recheck', 'adjudication'].includes(record.review.phase)) {
+        throw conflict('review-active', '独立复核进行中，单人办理动作暂停', { review: record.review.phase });
+      }
       if (action !== 'claim' && actor !== record.owner) {
         throw conflict('owner', '当前案卷由另一名审核员办理', { owner: record.owner });
       }
@@ -166,6 +227,7 @@ export class Board {
         }
         case 'reopen':
           record.phase = 'open';
+          if (record.review) record.review.phase = 'closed';
           event(record, 'reopen', actor, at, { note: fields.note });
           break;
       }

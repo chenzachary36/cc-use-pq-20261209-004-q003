@@ -71,7 +71,8 @@ function filter(url) {
 async function handleCase(board, request, response, url, id, action) {
   if (!action) {
     check(request, response, 'GET');
-    return json(response, 200, board.read(id));
+    const actor = parameter(url, 'actor', null);
+    return json(response, 200, board.read(id, actor ? reviewerOf(actor).id : null));
   }
   if (action === 'export') {
     check(request, response, 'GET');
@@ -81,7 +82,9 @@ async function handleCase(board, request, response, url, id, action) {
       'Content-Disposition': 'attachment; filename="' + id + '-v' + report.decision.caseRev + '.json"',
     });
   }
-  if (!['annotate', 'claim', 'decide', 'reopen'].includes(action)) throw absent('route', '未知入口');
+  if (!['annotate', 'claim', 'decide', 'reopen', 'invite', 'panel-annotate', 'panel-submit', 'adjudicate'].includes(action)) {
+    throw absent('route', '未知入口');
+  }
   check(request, response, 'POST');
   const input = await body(request);
   return json(response, 200, board.submit(input.actor, action, id, input));
@@ -148,7 +151,7 @@ export async function serverOf(board, assets, logger = console) {
         check(request, response, 'GET');
         return json(response, 200, board.queue(filter(url)));
       }
-      const casePath = path.match(/^\/api\/cases\/(R[1-9]\d*)(?:\/([a-z]+))?$/);
+      const casePath = path.match(/^\/api\/cases\/(R[1-9]\d*)(?:\/([a-z-]+))?$/);
       if (casePath) return await handleCase(board, request, response, url, ...casePath.slice(1));
       const captionPath = path.match(/^\/api\/programs\/([a-z-]+)\/captions(?:\/([a-z0-9-]+)(?:\/(compare|context))?)?$/);
       if (captionPath) return await handleProgram(board, request, response, url, ...captionPath.slice(1));
